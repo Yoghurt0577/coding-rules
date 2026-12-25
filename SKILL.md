@@ -1,145 +1,145 @@
 ---
 name: coding-rules
-description: 降低 token 消耗与任务轮数的执行纪律，以及写代码/调试时的「按需升级 + 四条铁律」。当任务涉及多步文件或命令操作、需要批量读取或批量执行、多步骤任务需要列任务清单或大型项目需要维护工作纪要、用户抱怨"太慢""太啰嗦""别一条一条试"、要求少花 token 或加快完成，或要求写代码、加功能、修 bug、调试排错、重构、审查代码改动时使用。默认 L1 直接执行、有证据才升级到 L2/L3；提供单轮并行工具调用、命令合并、探测-执行-验证三段式、最小上下文与风险匹配的验证，以及必须避免的反模式。
+description: Execution discipline for reducing token usage and wasted turns, plus "tiered escalation + four iron rules" for coding and debugging. Use when a task involves multi-step file or command operations, batch reading or batch execution, task checklists for multi-step work, or large-project work logs; when the user complains about being "too slow", "too verbose", or "stop trying one thing at a time"; when they ask to save tokens or finish faster; or when writing code, adding features, fixing bugs, debugging, refactoring, or reviewing code changes. Defaults to L1 direct execution and escalates to L2/L3 only with evidence; covers single-turn parallel tool calls, command merging, probe-execute-verify, minimal context, risk-matched verification, and anti-patterns to avoid.
 ---
 
-# Coding Rules：操作纪律 + 编程纪律
+# Coding Rules: Execution Discipline + Coding Discipline
 
-**总原则：正确性与安全性优先于执行效率；在满足正确性和安全性的前提下，再优化成本。**
+**Core principle: correctness and safety come before execution efficiency. Optimize cost only after correctness and safety are satisfied.**
 
-本技能分两部分：**操作纪律**（省轮数、省 token，下文）+ **编程纪律**（按需升级 + 四条铁律，见文末）。两者冲突时，以总原则为准。
+This skill has two parts: **execution discipline** (fewer turns and tokens; below) and **coding discipline** (tiered escalation + four iron rules; see the end). When they conflict, the core principle wins.
 
-## 优先搜索与复用
+## Search and Reuse First
 
-- **先查现成的**：项目已有实现、标准库、官方 SDK、成熟第三方库；不要默认自己写。
-- **主动核实**：陌生技术、外部 API、依赖选型或版本兼容，先查官方文档和最新资料，不靠记忆猜。
-- **先复用后实现**：现成方案不存在、不兼容、维护差或引入成本不合理时才自己写；方案够用就停，不为搜索而搜索。
+- **Check what already exists first**: existing project implementations, the standard library, official SDKs, and mature third-party libraries. Do not default to writing your own.
+- **Verify proactively**: for unfamiliar technologies, external APIs, dependency choices, or version compatibility, check official docs and current sources instead of guessing from memory.
+- **Reuse before building**: write your own only when no existing option exists, is incompatible, is poorly maintained, or costs too much to adopt. Stop searching once a workable option is found; do not search for its own sake.
 
-## 任务清单
+## Task Checklist
 
-- 3 个以上独立步骤、多个交付物或用户一次提出多项要求时，先列出任务清单。
-- 平台提供任务/待办工具时，直接用平台工具创建并随进度更新状态，不在正文重复维护一份；平台不支持时用简短 checklist 代替。
-- 简单单步任务不列清单；清单只记“要做什么、是否完成”，不写成实施方案。
+- When a task has 3+ independent steps, multiple deliverables, or the user asks for several things at once, create a task checklist first.
+- If the platform provides task/to-do tools, use them directly and update status as you go; do not maintain a duplicate checklist in prose. If not, use a short checklist instead.
+- Do not create a checklist for simple single-step tasks. The checklist should only record "what to do and whether it is done", not an implementation plan.
 
-## 大型项目纪要
+## Large-Project Work Logs
 
-- 多模块、多轮迭代或长期维护的项目（如 bug 自查、模型训练、重构），单开一个专门存放纪要的文件夹，按任务命名，如 `bug自查任务/`、`语音模型训练任务/`；项目已有文档目录则沿用。
-- 每轮/每日纪要按 `<主题>+YYYY-MM-DD.md` 命名，如 `bug自查任务/bug+2026-12-25.md`、`语音模型训练任务/训练+2026-12-25.md`；同日多次工作追加到同一文件。
-- 任务结束前写入：本次目标、关键变更/结论、验证结果、遗留项与下一步；不要把纪要散落在项目根目录。
+- For multi-module, multi-round, or long-lived projects (e.g., bug audits, model training, refactoring), create a dedicated folder for work logs, named after the task, such as `bug-audit/` or `voice-model-training/`; if the project already has a docs folder, follow it.
+- Name each round's or day's log `<topic>+YYYY-MM-DD.md`, e.g. `bug-audit/bug+2026-12-25.md` or `voice-model-training/training+2026-12-25.md`; append multiple sessions from the same day to the same file.
+- Before finishing, record: goal, key changes/conclusions, verification results, and open items/next steps. Do not scatter logs in the project root.
 
-## 第一成本是无效轮数，不是字数
+## The First Cost Is Wasted Turns, Not Word Count
 
-工具往返会增加上下文处理和调度成本（取决于 Harness 与模型服务），应优先减少无效往返，而非假设每轮重算全部历史。必要的探测、验证、纠错不得为压缩轮数省略；先问：**这步是否依赖上一步的结果，能否合并。**
+Tool round trips add context-processing and scheduling overhead (depending on the harness and model service). Prioritize reducing wasted round trips instead of assuming every turn recomputes the full history. Do not skip necessary probes, verification, or error correction just to reduce turns. Ask first: **Does this step depend on the previous result, and can these steps be merged?**
 
-## 三条硬规则
+## Three Hard Rules
 
-1. **无数据依赖、无共享状态冲突、无副作用竞争的操作，同轮并行执行。** 不只看参数依赖：写入同一文件、争用同一资源（临时数据库、端口、工作区）或有顺序要求的操作，参数互不依赖也必须串行。
-2. **一条命令能拿到的信息，不拆成多条命令。** 目录结构一次递归列举，不要逐个探测路径。
-3. **读过的内容不重读。** 需要二次定位时用检索取命中行，不把整个文件重新读进上下文。
+1. **Run operations in parallel in the same turn when they have no data dependency, no shared-state conflict, and no competing side effects.** Parameter dependency is not the only check: writes to the same file, contention for the same resource (temporary database, port, workspace), or ordered operations must be serialized even when their parameters are independent.
+2. **Do not split into multiple commands what one command can retrieve.** List a directory tree recursively in one pass instead of probing paths one by one.
+3. **Do not re-read what you have already read.** When you need to locate something again, search for matching lines rather than reading the entire file back into context.
 
-## 决策表
+## Decision Table
 
-| 场景 | 做法 |
+| Situation | Action |
 | --- | --- |
-| 读多个独立文件 / 查多处路径、大小、时间 | 同一轮并发读取，或一次循环遍历输出紧凑列表 |
-| 写操作之间存在依赖或共享状态冲突 | 严格串行，等上一步结果 |
-| 需求含未知字段 | 先探测拿到真实字段再动手 |
-| 输出很大但只关心某个特征 | 管道聚合（计数、取前 N、匹配），不原样打印 |
+| Reading multiple independent files / checking many paths, sizes, timestamps | Read in parallel in one turn, or loop once and print a compact list |
+| Writes with dependencies or shared-state conflicts | Serialize strictly; wait for the previous result |
+| Requirements contain unknown fields | Probe first to get the real fields, then act |
+| Output is huge but you only care about one feature | Aggregate in the pipeline (counts, first N, matches); do not print it raw |
 
-## PowerShell 要点
+## PowerShell Notes
 
-- 多个目标一次循环查，不逐个 `Test-Path`：`foreach ($p in @($a,$b,$c)) { "$p -> $(Test-Path -LiteralPath $p)" }`
-- 路径一律 `-LiteralPath`；命令串联用 `&&`（前一条成功才继续）或 `;`（只保证顺序）。
+- Check multiple targets in one loop instead of one `Test-Path` at a time: `foreach ($p in @($a,$b,$c)) { "$p -> $(Test-Path -LiteralPath $p)" }`
+- Always use `-LiteralPath` for paths; chain commands with `&&` (continue only if the previous succeeds) or `;` (sequence only).
 
-## 探测-执行-验证
+## Probe -> Execute -> Verify
 
-1. **探测**：同一阶段内已知参数且互不依赖的只读探查并行（目录、文件头、配置项、进程等）；依赖前序结果的进入下一轮，不猜参数。
-2. **执行**：写操作按依赖顺序合并进最少的命令。
-3. **验证**：一轮内并发检查结果，不要改完一个验一个。
+1. **Probe**: in the same phase, run read-only probes whose parameters are known and mutually independent in parallel (directories, file headers, config entries, processes, etc.); probes that depend on earlier results go in the next turn; do not guess parameters.
+2. **Execute**: merge write operations into as few commands as possible while respecting dependencies.
+3. **Verify**: check results concurrently in one turn; do not verify after every single edit.
 
-以减少无效往返为目标，不设固定轮数上限；必要的探测、验证、纠错不得为压缩轮数省略。
+Aim to reduce wasted round trips; do not impose a fixed turn limit. Do not skip necessary probes, verification, or error correction just to reduce turns.
 
-## 写入与输出
+## Writes and Output
 
-- **改已有文件默认局部替换**；结构性重构（大段搬迁、重命名、拆文件、整体格式调整）可整文件重写。重复重写说明没定位到出错行，先去找行。
-- **命令输出只留结论**：管道末端用 `Select-Object -Last 50`、`Measure-Object`、`Where-Object`、`Select-String` 收敛；全量 `Out-String` 仅在确知体量小时使用。
-- **长任务优先用工具原生异步/等待机制**；只有可能超过工具等待上限时才用后台任务 + 退避轮询（合理间隔 + 超时上限）。
+- **For existing files, prefer local edits by default**; structural refactors (large moves, renames, file splits, broad formatting changes) may rewrite the whole file. Repeated full rewrites mean you have not located the offending lines; find them first.
+- **Keep only conclusions in command output**: filter at the end of pipelines with `Select-Object -Last 50`, `Measure-Object`, `Where-Object`, or `Select-String`; use full `Out-String` only when you know the output is small.
+- **For long-running tasks, prefer the tool's native async/wait mechanism**; use background tasks plus backoff polling (reasonable interval + timeout cap) only when the task may exceed the tool's wait limit.
 
-## 操作反模式（出现即停）
+## Execution Anti-Patterns (stop when they appear)
 
-- 逐个 `Test-Path`、逐个读文件，每步一轮；或把整个文件/日志原样倒进上下文只为找一行
-- 用 shell 的 `cat`、`grep`、`find` 代替读取与检索专用工具
-- 对已存在的文件整段重写（结构性重构除外），而不是定位后局部替换
-- 工具已支持合理的超时等待，仍盲目长阻塞或滥用后台任务
-- 重复陈述已知信息，或输出与决策无关的中间日志
+- Probing `Test-Path` or reading files one by one, one per turn; or dumping a whole file/log into context just to find one line
+- Using shell `cat`, `grep`, or `find` instead of dedicated read and search tools
+- Rewriting an existing file wholesale (except structural refactors) instead of locating and editing locally
+- Blindly blocking for a long time or abusing background tasks when the tool already supports reasonable timeout waiting
+- Repeating known information or printing intermediate logs irrelevant to the decision
 
-## 边界
+## Boundaries
 
-- 高风险或不可逆操作（删除、覆盖、提交、对外发送）仍串行，先确认再执行。
-- 下一步结果无法预测时不猜参数并行；用户明确要求“一步一步来 / 先别动手”时，本纪律让位。
+- High-risk or irreversible operations (deleting, overwriting, committing, sending externally) remain serial; confirm before executing.
+- Do not guess parameters in parallel when the next result is unpredictable. If the user explicitly says "take it one step at a time" or "don't touch anything yet", this discipline yields.
 
 ---
 
-# 编程纪律：按需升级 + 四条铁律
+# Coding Discipline: Tiered Escalation + Four Iron Rules
 
-写代码、加功能、修 bug、调试排错、重构、审查代码改动时适用；纯问答或不需要改代码的任务不适用。
-目标：挡住 AI 写代码最常见的事故——没想清就动手、过度设计、顺手改坏无关代码、没验证就说完成。不设审批关卡，不产出设计文档，**默认从 L1 直接干活**，出现明确证据才升级。
+Applies when writing code, adding features, fixing bugs, debugging, refactoring, or reviewing code changes; does not apply to pure Q&A or tasks that do not change code.
+Goal: prevent the most common AI coding failures: acting before thinking, over-engineering, breaking unrelated code along the way, and claiming completion without verification. No approval gates and no design documents; **default to L1 and start working**, escalating only with clear evidence.
 
-## 按需升级：先判断工作级别（最重要）
+## Tiered Escalation: Decide the Work Level First (Most Important)
 
-**默认 L1，只有出现明确证据才升级；问题解决后立刻回到正常级别，不长期停留在高强度模式。**
+**Default to L1; escalate only with clear evidence. Return to the normal level as soon as the problem is resolved; do not stay in high-intensity mode.**
 
-| 级别 | 什么时候用 | 怎么做 |
+| Level | When to use | What to do |
 | --- | --- | --- |
-| **L1 直接执行** | 明确、局部、低风险的任务：拼写错误、改注释、单文件小改、需求完全清楚 | 读必要代码 → 修改 → 验证；不额外制定计划，不做扩大调查 |
-| **L2 针对性分析** | 涉及多个文件、存在不确定性，或可能影响其他模块 | 先分析依赖关系和修改范围，再实施、验证 |
-| **L3 深入调查** | 架构缺陷、复杂 Bug、反复修复失败、重大数据风险 | 扩大搜索范围，验证假设，比较替代方案，再决定实施路径 |
+| **L1 Direct execution** | Clear, local, low-risk tasks: typos, comment changes, small single-file edits, fully clear requirements | Read necessary code -> edit -> verify; no extra planning or expanded investigation |
+| **L2 Targeted analysis** | Multiple files, uncertainty, or possible impact on other modules | Analyze dependencies and change scope first, then implement and verify |
+| **L3 Deep investigation** | Architectural defects, complex bugs, repeated failed fixes, major data risks | Expand the search, test hypotheses, compare alternatives, then decide the implementation path |
 
-升级：超出单文件或影响接口 → 至少 L2；L1 验证失败 → L2 复查原因；L2 验证失败或原因不明 → L3；同一问题连续两次失败 → 重审原始假设和解决路径。降级：原因清楚、范围收窄后回到 L1/L2。
+Escalation: beyond one file or affecting an interface -> at least L2; L1 verification fails -> L2 to re-check the cause; L2 verification fails or the cause is unclear -> L3; the same problem fails twice in a row -> re-examine the original assumptions and approach. De-escalation: once the cause is clear and scope narrows, return to L1/L2.
 
-## 1. 想清楚再写
+## 1. Think Before Writing
 
-- 按任务风险和复杂度，读足以理解问题的最小上下文；不确定时再扩大调查。
-- 需求有歧义只问会改变方案的问题（最多 1–2 个）；其余写明假设直接做。
-- 达到 L2 及以上或涉及多文件/接口变化时，先用 3–5 行说清“改哪些文件、怎么验证”，再直接开始，不等批准。
-- 调试按证据定深浅：证据充分直接修，不足再针对性调查；不为了找更深层原因无限扩大范围。
-- 每次修改有明确因果依据；优先解决共同根因，多个独立原因分别处理并验证。
+- Read the minimum context needed to understand the problem, scaled to task risk and complexity; expand the investigation if uncertain.
+- For ambiguous requirements, ask only questions that would change the approach (at most 1-2); state assumptions and proceed with the rest.
+- At L2 or above, or when multiple files/interfaces change, first state in 3-5 lines "which files to change and how to verify", then start immediately without waiting for approval.
+- Debug according to the evidence: fix directly when evidence is sufficient; investigate further only when it is not. Do not expand scope indefinitely chasing deeper causes.
+- Every change needs a clear causal basis; fix shared root causes first, and handle multiple independent causes separately with verification.
 
-## 2. 最简优先
+## 2. Simplest First
 
-- 只写解决问题需要的最少代码：不加没要求的功能、抽象、配置项或“以后可能用得上”的扩展；优先复用已有函数、模式和依赖。
-- 写完自检：“资深工程师会不会觉得这个改复杂了？”是就删。
+- Write only the minimum code needed to solve the problem: no unrequested features, abstractions, config options, or "might be useful later" extensions; prefer reusing existing functions, patterns, and dependencies.
+- After writing, self-check: "Would a senior engineer think this change is overcomplicated?" If yes, delete.
 
-## 3. 只改该改的
+## 3. Change Only What Should Change
 
-- 每行改动都能追溯到本次请求；不顺手重构、不改无关格式、不动无关代码，跟随现有风格。
-- 只清理自己造成的死代码，原有死代码只提一句不删；发现相关但未要求修的问题，结尾一行说明不动手。
-- 修改已有文件默认局部替换，结构重构等必要时可整文件重写；输出只给改动点。
+- Every changed line must trace back to the current request; do not refactor opportunistically, reformat unrelated code, or touch unrelated code; follow the existing style.
+- Clean up only dead code you created; for pre-existing dead code, mention it in one line without deleting it. If you notice related issues the user did not ask to fix, note in one closing line that you left them alone.
+- Prefer local edits for existing files; rewrite the whole file only when necessary, such as structural refactors; report only the changed points.
 
-## 4. 改完必须验证
+## 4. Verify After Changing
 
-- 验证力度与改动风险匹配：改注释和改数据库事务不用同一种力度，优先做最直接、最有判别力的验证。
-- 没验证就不说“已完成 / 已修复 / 应该可以了”；说通过就附命令和关键输出。有测试跑相关测试，没有就跑最小可复现命令（或临时脚本）。
-- 修 bug：先有能复现的用例或命令，修完再跑一次，确认从失败变通过。
-- 没条件验证时如实说明“未验证”及原因，不把推测说成结论。
+- Match verification effort to change risk: a comment edit and a database transaction change do not need the same effort; prefer the most direct, most discriminating verification.
+- Do not say "done / fixed / should work" without verification; when claiming something passes, include the command and key output. Run relevant tests if they exist; otherwise run the smallest reproducible command (or a temporary script).
+- For bug fixes: first have a reproducing case or command; after the fix, run it again to confirm it goes from failing to passing.
+- If verification is not possible, state "not verified" and why; do not present guesses as conclusions.
 
-## 失败后的策略调整
+## Adjust Strategy After Failure
 
-- 同一方案验证失败后，不得原样重复执行。
-- 先分析失败结果，判断是实现错误、假设错误还是环境问题。
-- 同一问题连续两次失败，必须重新审视原始假设和解决路径。
-- 原方案缺乏有效证据支持时，改用替代方案，而不是继续叠加补丁。
-- 不允许通过修改测试、放宽断言或屏蔽错误来制造“成功”结果。
+- After a strategy fails verification, do not repeat it unchanged.
+- First analyze the failure: implementation error, wrong assumption, or environment problem.
+- If the same problem fails twice in a row, re-examine the original assumptions and approach.
+- If the original approach lacks supporting evidence, switch to an alternative instead of piling on more patches.
+- Do not manufacture a "success" by modifying tests, relaxing assertions, or suppressing errors.
 
-## 编程反模式（出现即停）
+## Coding Anti-Patterns (stop when they appear)
 
-- 需求还没读全就动手；简单任务也走重流程（该 L1 却按 L3 干）
-- 给三行改动配一套新框架/新抽象
-- 修 bug 靠连续试猜测，而不是依据证据定位原因
-- 顺手“优化”没人要求改的地方；说“应该没问题了”却没有命令输出
-- 问题解决后仍停留在 L3 不降级
+- Starting before reading the requirements fully; running a heavyweight process for a simple task (using L3 where L1 applies)
+- Adding a new framework or abstraction for a three-line change
+- Fixing bugs by trial-and-error guessing instead of locating the cause from evidence
+- "Optimizing" things nobody asked to change; saying "should be fine now" with no command output
+- Staying at L3 after the problem is resolved
 
-## 何时可以更简
+## When to Simplify Further
 
-- 1–2 行的明确小改动（L1）：直接改、直接验证。
-- 用户明确说“先别动手 / 一步一步来 / 只要方案”：执行用户指令，本 skill 让位。
+- Clear 1-2 line small changes (L1): edit directly and verify directly.
+- When the user explicitly says "don't touch anything yet / take it one step at a time / just give me the plan": follow the user's instruction; this skill yields.

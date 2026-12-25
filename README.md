@@ -1,45 +1,47 @@
 # coding-rules
 
-一个给 coding agent 用的精简工作纪律 Skill：**正确性与安全性优先；在满足正确性和安全性的前提下，再优化轮数与 token 成本。**
+A compact working-discipline skill for coding agents: **correctness and safety come first; optimize turns and token cost only after they are satisfied.**
 
-它不教模型写代码，而是约束 Agent 的工作方式：什么时候直接干、什么时候升级调查、怎么并行、怎么验证、失败后怎么跳出补丁循环。
+It does not teach a model how to write code. It constrains how a coding agent works: when to act directly, when to escalate, how to parallelize, how to verify, and how to break out of patch loops after failures.
 
-## 它包含什么
+[中文说明](./README.zh-CN.md) · [中文规则](./SKILL.zh-CN.md) · [English rules](./SKILL.md)
 
-- **按需升级（L1 / L2 / L3）**：默认直接执行；涉及多文件或验证失败再升级，问题解决后降级。
-- **操作纪律**：减少无效往返、并行前检查共享状态与副作用、长任务优先用原生等待、命令输出收敛。
-- **编程纪律**：读取最小必要上下文、最简实现、只改该改的、验证力度与风险匹配。
-- **失败后的策略调整**：同一方案失败不原样重试；连续两次失败重审原始假设；不允许改测试或屏蔽错误造假。
-- **优先搜索与复用**：先看项目已有实现、标准库、官方文档和成熟依赖。
-- **任务清单**：多步骤任务用平台任务工具维护进度，不在正文重复维护一份。
-- **大型项目纪要**：按任务建纪要文件夹，用 `<主题>+YYYY-MM-DD.md` 记录目标、变更、验证和遗留项。
+## What's inside
 
-完整规则见 [`SKILL.md`](./SKILL.md)。
+- **Tiered escalation (L1 / L2 / L3)** — default to direct execution; escalate for multi-file work or failed verification; de-escalate once resolved.
+- **Execution discipline** — cut wasted round trips, check shared state and side effects before parallelizing, prefer native async waits, keep output focused.
+- **Coding discipline** — read the minimum context, keep changes minimal, touch only what's needed, match verification to risk.
+- **Strategy adjustment after failure** — never repeat a failed approach unchanged; re-examine assumptions after two consecutive failures; never fake success by weakening tests or hiding errors.
+- **Search and reuse first** — check existing implementations, the standard library, official docs, and mature dependencies first.
+- **Task checklist** — use the platform's task tools for multi-step work instead of duplicating lists in prose.
+- **Large-project work logs** — one dedicated folder per task; name logs `<topic>+YYYY-MM-DD.md` with goal, changes, verification, and follow-ups.
 
-## 安装
+Full rules: [`SKILL.md`](./SKILL.md) (English) · [`SKILL.zh-CN.md`](./SKILL.zh-CN.md) (Chinese)
 
-`SKILL.md` 使用通用的 Agent Skill 格式（YAML frontmatter + Markdown 正文）。把 `coding-rules` 目录放进你的 agent 支持的 skills 目录即可。
+## Install
 
-常见位置（按你的客户端实际情况选择）：
+`SKILL.md` uses the common Agent Skill format (YAML frontmatter + Markdown body). Put the `coding-rules` folder into a skills directory supported by your agent.
 
-- DeepSeek Harness 用户级：`~/.dsh/skills/coding-rules/SKILL.md`
-- 通用项目级：`<project>/.agents/skills/coding-rules/SKILL.md`
-- Claude Code 用户级：`~/.claude/skills/coding-rules/SKILL.md`
-- 其他支持 `SKILL.md` 的客户端：放进对应的用户级或项目级 skills 目录
-- 不支持 skill 的客户端：把 `SKILL.md` 正文追加到项目规则文件（如 `AGENTS.md`）中
+Common locations (choose according to your client):
 
-> 不同客户端对 skill 的目录名和加载方式可能不同，以其官方文档为准。
+- DeepSeek Harness (user-level): `~/.dsh/skills/coding-rules/SKILL.md`
+- Generic project-level: `<project>/.agents/skills/coding-rules/SKILL.md`
+- Claude Code (user-level): `~/.claude/skills/coding-rules/SKILL.md`
+- Other clients that support `SKILL.md`: use their user-level or project-level skills directory
+- Clients without skill support: append the body of `SKILL.md` to a project rules file such as `AGENTS.md`
 
-## 设计原则
+> Directory names and loading rules vary by client; check its official docs.
 
-1. **默认 L1**：简单、局部、低风险的任务直接读必要上下文、修改、验证，不先写计划。
-2. **有证据才升级**：L1 验证失败升 L2；L2 失败或原因不明升 L3；同一问题连续两次失败重审假设。
-3. **规则不是越多越好**：这份 Skill 刻意保持精简，规则之间有冲突时以“正确性与安全性优先”为准。
-4. **不替代验证**：高风险、不可逆操作仍按用户指令和项目规范处理。
+## Design principles
 
-## 状态说明
+1. **Default to L1**: for simple, local, low-risk tasks, read the necessary context, edit, and verify without writing a plan first.
+2. **Escalate only on evidence**: L1 verification failure -> L2; L2 failure or unclear cause -> L3; the same problem failing twice -> re-examine assumptions.
+3. **More rules is not better**: this skill is deliberately compact. When rules conflict, "correctness and safety first" wins.
+4. **Does not replace verification**: high-risk and irreversible operations still follow the user's instructions and project conventions.
 
-这是一份个人在用的工作规则，尚未经过大规模对照实验验证收益；欢迎按自己的场景删改。
+## Status
+
+A personal working ruleset; not yet validated by large-scale controlled experiments. Trim or adapt it to your workflow.
 
 ## License
 
